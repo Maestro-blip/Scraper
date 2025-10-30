@@ -1,8 +1,19 @@
 const http = require('http');
 const cheerio = require('cheerio')
-const fs = require("fs")
+const fs = require("fs");
 
-http.get('http://books.toscrape.com/', function(res) {
+
+let allbooks = [];
+let i = 1;
+const START_URL = 'http://books.toscrape.com/';
+
+scrapePage(START_URL)
+
+function scrapePage(url){
+    
+    console.log(`--- ЗАВАНТАЖЕННЯ СТОРІНКИ: ${url} ---`);
+
+    http.get(url, function(res) {
     console.log('Сервер відповів. Статус:', res.statusCode)
     let html = '';
 
@@ -17,38 +28,57 @@ http.get('http://books.toscrape.com/', function(res) {
         const $ = cheerio.load(html);
         
         const allProducts = $('.product_pod');
-        console.log(allProducts);
+        const nextPageLink = $('.next a').attr('href');
+        
        
-        let i=0;
-        let books =[];
 
-        allProducts.each(function(index, element) {
-           
+        allProducts.each(function(index, element) {   
             const text = $(element).find('h3 a').text();
             const href = $(element).find('h3 a').attr('href');
             const price = $(element).find('.price_color').text();
-            let getpage = $('.next a').attr('href');
+           
             
 
-            books[i]={'Елемент пошуку':i,'Назва:':text,'Ціна:':price, 'Адреса:': href};
             
-            console.log('Елемени пошуку:',i,"Назва:", text,"Ціна:",price, ' | Адреса:', href);
+            
+            allbooks.push({'Елемент пошуку':i,'Назва:':text,'Ціна:':price, 'Адреса:': href})
+            //console.log('Елемени пошуку:',i,"Назва:", text,"Ціна:",price, ' | Адреса:', href);
             i++
-            console.log(getpage);
+            
         });
+        
+        
 
-        const jsonData=JSON.stringify(books,null,2);
-        fs.writeFile('books.json',jsonData,function(err){
-        if(err)
-        {
-            console.error('Сталася помилка під час запису файлу:', err);
-        }
-        else{
-            console.log('Файл "books.json" успішно збережено!');
-        }
-        })
+            if(nextPageLink){
+                const nextUrl = new URL(nextPageLink, url).href;
+                scrapePage(nextUrl);
+            }
+            else{
+                console.log('--- Скрапінг завершено. Всі сторінки оброблено. ---');
+                savetofile(allbooks)
+            }
+    
     });
+    
     
 
 })
+}
+
+    function savetofile(data){
+
+        const jsonData=JSON.stringify(data,null,2);
+
+        fs.writeFile("books.json",jsonData,function(err){
+            if(err)
+            {
+                console.error('Сталася помилка під час запису файлу:', err);
+            }
+            else{
+                console.log('Файл "books.json" успішно збережено!');
+            }
+            })
+    }
+
+
 
